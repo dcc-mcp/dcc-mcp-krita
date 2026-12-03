@@ -86,7 +86,7 @@ dcc-mcp-krita status --dcc-path /path/to/krita --json
 dcc-mcp-krita verify --dcc-path /path/to/krita --json
 ```
 
-See the [installation and lifecycle guide](install.md) for platform paths,
+See the [installation and lifecycle guide](https://github.com/dcc-mcp/dcc-mcp-krita/blob/main/install.md) for platform paths,
 upgrade/uninstall, stable exit codes, recovery, and troubleshooting. The legacy
 `dcc-mcp-krita-install` and `dcc-mcp-krita-doctor` commands remain compatible.
 
@@ -100,7 +100,7 @@ upgrade/uninstall, stable exit codes, recovery, and troubleshooting. The legacy
 - batch-mode export with bounded format options and artifact hashing;
 - staged extension installation with rollback if replacement fails.
 
-See [Architecture](docs/architecture.md) for the runtime and failure contracts.
+See [Architecture](https://github.com/dcc-mcp/dcc-mcp-krita/blob/main/docs/architecture.md) for the runtime and failure contracts.
 
 ## Development
 
