@@ -1160,7 +1160,7 @@ def test_preflight_requires_adapter_in_selected_python(tmp_path: Path, monkeypat
     def probe(command, **_kwargs):
         if "--version" in command:
             return Result("Krita 5.2.11\n")
-        return Result(json.dumps({"python": "3.12.1", "core": "0.20.8", "adapter": None}) + "\n")
+        return Result(json.dumps({"python": "3.12.1", "core": "0.22.2", "adapter": None}) + "\n")
 
     monkeypatch.setattr(installer.subprocess, "run", probe)
     dcc_path = tmp_path / "Host" / "krita.exe"
