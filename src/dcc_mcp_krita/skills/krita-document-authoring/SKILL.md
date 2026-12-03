@@ -30,9 +30,13 @@ layers, fill bounded RGBA rectangles, set layer properties, save a layered
 `.kra`, and export a PNG/JPEG/WebP/TIFF handoff artifact. Inspect the returned
 path, byte size, and SHA-256 before passing the artifact to another DCC.
 
-Flattening, deleting layers, discarding changes, and overwriting files require
-explicit typed opt-ins. The bridge never evaluates caller-provided Python,
-Krita scripts, shell commands, or free-form action identifiers.
+Flattening, discarding changes, and overwriting files require explicit typed
+opt-ins. `delete_layer` is destructive and has no separate confirmation
+parameter. Before calling it, ensure the user has authorized deletion of the
+intended layer and honor any client or runtime approval requirements; do not
+assume the destructive annotation will prompt for confirmation. The bridge
+never evaluates caller-provided Python, Krita scripts, shell commands, or
+free-form action identifiers.
 
 ## Installation lifecycle
 
