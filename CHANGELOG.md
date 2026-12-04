@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.5.1](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.5.0...v0.5.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* raise DCC-MCP Core minimum to 0.22.2 ([3af1e29](https://github.com/dcc-mcp/dcc-mcp-krita/commit/3af1e29e64d9a0b82a56cd841fc29aece20266b8))
+* require DCC-MCP Core 0.22.2 ([#22](https://github.com/dcc-mcp/dcc-mcp-krita/issues/22)) ([3af1e29](https://github.com/dcc-mcp/dcc-mcp-krita/commit/3af1e29e64d9a0b82a56cd841fc29aece20266b8))
+
+
+### Documentation
+
+* clarify Krita layer deletion approval ([310c486](https://github.com/dcc-mcp/dcc-mcp-krita/commit/310c486fecf0e71156ef851d42ee3c3ad3c93b74))
+* fix package guide links ([84e03cc](https://github.com/dcc-mcp/dcc-mcp-krita/commit/84e03cc481ad35c98f1114736a950bdfd3817d51))
+* refresh the generated DCC-MCP host matrix pointer ([afceaf3](https://github.com/dcc-mcp/dcc-mcp-krita/commit/afceaf3b4bf3038bcb25ff01717488bab3c3e0ae))
+* refresh the generated DCC-MCP host matrix pointer ([d8363bb](https://github.com/dcc-mcp/dcc-mcp-krita/commit/d8363bb393b95cb654d75fabab0cf395b087364e))
+* refresh the generated DCC-MCP host matrix pointer ([#19](https://github.com/dcc-mcp/dcc-mcp-krita/issues/19)) ([cb955de](https://github.com/dcc-mcp/dcc-mcp-krita/commit/cb955de35903f27dc93fc54a8a7c448c631154ab))
+* standardize CLI install and enable path ([c37b4c4](https://github.com/dcc-mcp/dcc-mcp-krita/commit/c37b4c42de1f56b74bf4edbf6bd8dd514b71f911))
+* standardize CLI install and enable path ([#23](https://github.com/dcc-mcp/dcc-mcp-krita/issues/23)) ([c37b4c4](https://github.com/dcc-mcp/dcc-mcp-krita/commit/c37b4c42de1f56b74bf4edbf6bd8dd514b71f911))
+
 ## [0.5.0](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.4.0...v0.5.0) (2026-10-17)
 
 
