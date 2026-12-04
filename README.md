@@ -55,16 +55,51 @@ The bundled `krita-document-authoring` Skill exposes 16 tools. Freehand brush
 simulation, arbitrary Python, generic menu actions, and unrestricted filesystem
 access are intentionally outside the contract.
 
-## Install
+## Install and enable
+
+Install or update the official `dccmcp` CLI first. It is the standard control
+plane for DCC-MCP adapters and skills; `dcc-mcp` was the earlier binary name
+and remains a compatibility alias for existing automation. Do not use a
+hand-written gateway configuration as the primary installation path.
+
+Linux and macOS:
+
+```bash
+curl -fL https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.sh -o install-cli.sh
+cat install-cli.sh
+sh ./install-cli.sh
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-cli/main/scripts/install-cli.ps1 -OutFile .\install-cli.ps1
+Get-Content -Raw .\install-cli.ps1
+& .\install-cli.ps1
+```
+
+Install the adapter and its Krita plug-in, then confirm the CLI can discover
+the Krita service:
+
+```bash
+dccmcp install --dcc-type krita --execute
+dccmcp doctor
+dccmcp wait-ready --dcc-type krita
+dccmcp search --dcc-type krita --query "inspect Krita document"
+```
+
+Keep the Krita host-side steps below: restart Krita, enable **DCC MCP Krita**
+in **Settings → Configure Krita → Python Plugin Manager**, and configure
+allowed file roots. The adapter itself runs outside the Krita process.
 
 ```bash
 pip install dcc-mcp-krita
 dcc-mcp-krita install --dcc-path /path/to/krita --yes
 ```
 
-Restart Krita, open **Settings → Configure Krita → Python Plugin Manager**, and
-enable **DCC MCP Krita**. Configure allowed file roots before starting both
-Krita and the adapter:
+Use `pip install` and the adapter-specific installer only when the official
+CLI cannot be used or when repairing an existing host-side installation.
+Configure allowed file roots before starting both Krita and the adapter:
 
 ```powershell
 $env:DCC_MCP_KRITA_ALLOWED_ROOTS = "C:\art\textures;D:\project\sprites"
