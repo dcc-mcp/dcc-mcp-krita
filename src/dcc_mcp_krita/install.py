@@ -32,7 +32,7 @@ _ADAPTER_VERSION = __version__
 _SCHEMA_VERSION = "1.0"
 _MINIMUM_KRITA = (5, 2)
 _MINIMUM_PYTHON = (3, 9)
-_MINIMUM_CORE = (0, 19, 38)
+_MINIMUM_CORE = (0, 22, 2)
 _RECEIPT_RELATIVE = Path(".dcc-mcp/receipts/krita.json")
 _PYTHON_PROBE = """
 import json
@@ -1214,7 +1214,7 @@ def _preflight(request: LifecycleRequest) -> tuple[Path, dict[str, str]]:
             EXIT_PREFLIGHT, "core", "dcc-mcp-core is not installed in the selected Python"
         )
     if _parse_version(core_version) < _MINIMUM_CORE:
-        raise LifecycleFailure(EXIT_PREFLIGHT, "core", "dcc-mcp-core 0.19.38+ is required")
+        raise LifecycleFailure(EXIT_PREFLIGHT, "core", "dcc-mcp-core 0.22.2+ is required")
     if adapter_version != request.version:
         raise LifecycleFailure(
             EXIT_PREFLIGHT,

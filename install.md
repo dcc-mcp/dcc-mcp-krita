@@ -6,7 +6,7 @@ https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-krita/main/install.md
 ## Requirements
 
 - Krita 5.2+ installed locally;
-- Python 3.9+ with `dcc-mcp-core` 0.19.38+ and this adapter installed;
+- Python 3.9+ with `dcc-mcp-core` 0.22.2+ and this adapter installed;
 - permission to update the current user's Krita resource and configuration
   directories.
 
@@ -19,7 +19,7 @@ the external installer runtime; live verification reports the embedded runtime.
 | --- | --- |
 | Krita | 5.2+ |
 | Installer Python | 3.9+ |
-| `dcc-mcp-core` | 0.19.38 to less than 1.0 |
+| `dcc-mcp-core` | 0.22.2 to less than 1.0 |
 | Operating systems | Windows, macOS, Linux |
 
 ## Manual path
@@ -134,7 +134,7 @@ content.
 - `host`: use the executable inside `krita.app/Contents/MacOS/krita` on macOS,
   or pass the full executable with `--dcc-path`.
 - `python` or `core`: install with Python 3.9+ and upgrade `dcc-mcp-core` to
-  0.19.38 or newer.
+  0.22.2 or newer.
 - `partial_install`: inspect `status --json`, close Krita, then use
   `install --repair --yes`.
 - `enablement`: close Krita, enable the plug-in with Python Plugin Manager (or
