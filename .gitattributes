@@ -1,0 +1,5 @@
+# Keep the reviewed adapter SVG bytes stable across checkouts.
+/docs/images/dcc-mcp-krita.svg text eol=lf
+/docs/images/dcc-mcp-krita-dark.svg text eol=lf
+/docs/images/dcc-buddy-krita-icon.svg text eol=lf
+/docs/images/dcc-buddy-krita-icon-dark.svg text eol=lf

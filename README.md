@@ -1,10 +1,9 @@
-# dcc-mcp-krita
+# DCC Buddy for Krita
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/dcc-mcp-krita-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/images/dcc-mcp-krita.svg">
-    <img src="docs/images/dcc-mcp-krita.svg" alt="DCC-MCP · KRITA" width="600">
+    <img src="docs/images/dcc-mcp-krita.svg" alt="DCC Buddy for Krita" width="600">
   </picture>
 </p>
 
@@ -14,21 +13,21 @@ Typed document, layer, painting, save, and export automation for Krita.
 
 _Illustrative workflow generated with OpenAI ImageGen from the retained source in `docs/images/sources`; it is not a Krita screenshot or host-validation artifact._
 
-The adapter combines an external DCC-MCP service with a small Krita Python
+The adapter combines an external DCC Buddy service with a small Krita Python
 extension. The extension accepts authenticated loopback JSON-lines requests,
 queues every LibKis call onto Krita's UI main thread, and exposes only a fixed
 typed command catalog. It never evaluates caller-provided Python or action IDs.
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
-## Part of the DCC-MCP host matrix
+## Part of the DCC Buddy host matrix
 
 **dcc-mcp-krita** — Krita adapter with typed document, layer, painting, save, and export
 workflows.
 
-It is one of **49 host adapters** in the DCC-MCP catalog. Every adapter speaks the same
-MCP protocol and builds on the same core runtime contract; each one exposes the tools
-its own host needs on top of that.
+It is one of **49 host adapters** in the DCC Buddy catalog. Every adapter speaks the
+same MCP protocol and builds on the same core runtime contract; each one exposes the
+tools its own host needs on top of that.
 
 - [All host adapters and install metadata](https://dcc-mcp.github.io/ecosystem)
 - [Host matrix on the core README](https://github.com/dcc-mcp/dcc-mcp-core#readme)
@@ -58,7 +57,7 @@ access are intentionally outside the contract.
 ## Install and enable
 
 Install or update the official `dccmcp` CLI first. It is the standard control
-plane for DCC-MCP adapters and skills; `dcc-mcp` was the earlier binary name
+plane for DCC Buddy adapters and skills; `dcc-mcp` was the earlier binary name
 and remains a compatibility alias for existing automation. Do not use a
 hand-written gateway configuration as the primary installation path.
 
@@ -88,7 +87,7 @@ dccmcp wait-ready --dcc-type krita
 dccmcp search --dcc-type krita --query "inspect Krita document"
 ```
 
-Keep the Krita host-side steps below: restart Krita, enable **DCC MCP Krita**
+Keep the Krita host-side steps below: restart Krita, enable **DCC Buddy Krita**
 in **Settings → Configure Krita → Python Plugin Manager**, and configure
 allowed file roots. The adapter itself runs outside the Krita process.
 

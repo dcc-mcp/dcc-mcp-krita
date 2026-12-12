@@ -1,4 +1,4 @@
-"""DCC-MCP Krita extension registration and operator menu actions."""
+"""DCC Buddy for Krita extension registration and operator menu actions."""
 
 from __future__ import annotations
 
@@ -64,9 +64,9 @@ def _copy_instance_id() -> None:
     instance_id = _resolve_instance_id()
     try:
         _set_clipboard_text(instance_id)
-        print("DCC MCP: Instance ID copied to clipboard")  # noqa: T201
+        print("DCC Buddy: Instance ID copied to clipboard")  # noqa: T201
     except RuntimeError:
-        print("DCC MCP Instance ID: %s" % instance_id)  # noqa: T201
+        print("DCC Buddy Instance ID: %s" % instance_id)  # noqa: T201
 
 
 def _show_message_box(title: str, text: str) -> None:
@@ -97,17 +97,17 @@ def _show_server_info() -> None:
         "Adapter: %s" % VERSION,
         "Python: %s" % sys.version.split()[0],
     ]
-    _show_message_box("DCC MCP — Server Info", "\n".join(lines))
+    _show_message_box("DCC Buddy — Server Info", "\n".join(lines))
 
 
 def _show_about() -> None:
     text = (
         "dcc-mcp-krita v%s\nKrita %s\nPython %s\n\n"
-        "Typed, authenticated Krita automation for DCC-MCP.\n"
+        "Typed, authenticated Krita automation for DCC Buddy.\n"
         "https://github.com/dcc-mcp/dcc-mcp-krita"
         % (VERSION, Krita.instance().version(), sys.version.split()[0])
     )
-    _show_message_box("About DCC MCP", text)
+    _show_message_box("About DCC Buddy", text)
 
 
 class DccMcpKritaExtension(Extension):  # type: ignore[name-defined]  # noqa: F821
@@ -128,7 +128,13 @@ class DccMcpKritaExtension(Extension):  # type: ignore[name-defined]  # noqa: F8
         copy_action.triggered.connect(_copy_instance_id)
         server_action = window.createAction("dcc_mcp_server_info", "Server Info", "tools/scripts")
         server_action.triggered.connect(_show_server_info)
-        about_action = window.createAction("dcc_mcp_about", "About DCC MCP", "tools/scripts")
+        about_action = window.createAction("dcc_mcp_about", "About DCC Buddy", "tools/scripts")
+        try:
+            from PyQt5.QtGui import QIcon
+        except ImportError:
+            pass  # The action still works without the optional icon.
+        else:
+            about_action.setIcon(QIcon(str(Path(__file__).with_name("dcc-buddy-krita.png"))))
         about_action.triggered.connect(_show_about)
 
 

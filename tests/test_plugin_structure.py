@@ -96,7 +96,8 @@ class TestInstall:
 
         install(tmp_path)
         content = (tmp_path / "dcc_mcp_krita.desktop").read_text(encoding="utf-8")
-        assert "DCC MCP" in content
+        assert "Name=DCC Buddy for Krita" in content
+        assert (tmp_path / "dcc_mcp_krita" / "dcc-buddy-krita.png").is_file()
         assert "Krita/PythonPlugin" in content
         assert "X-Krita-Version" in content
 

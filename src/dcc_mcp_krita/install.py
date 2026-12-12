@@ -1241,7 +1241,7 @@ def _next_enablement_step() -> dict[str, Any]:
         "action": "edit_ini",
         "requires_host_closed": True,
         "description": (
-            "Enable DCC MCP Krita in Settings > Configure Krita > Python Plugin Manager, "
+            "Enable DCC Buddy for Krita in Settings > Configure Krita > Python Plugin Manager, "
             "then restart Krita."
         ),
         "file_edit": {
@@ -1680,7 +1680,7 @@ def run_lifecycle(request: LifecycleRequest) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Install or inspect the DCC-MCP Krita plug-in")
+    parser = argparse.ArgumentParser(description="Install or inspect DCC Buddy for Krita")
     parser.add_argument("--destination", type=Path, help="Override the pykrita directory")
     parser.add_argument("--doctor", action="store_true", help="Print installation status as JSON")
     args = parser.parse_args()
@@ -1691,11 +1691,11 @@ def main() -> None:
             raise SystemExit(1)
         return
     target = install(args.destination)
-    print("Installed DCC-MCP Krita extension to %s; restart Krita and enable it." % target)
+    print("Installed DCC Buddy for Krita extension to %s; restart Krita and enable it." % target)
 
 
 def doctor_main() -> None:
-    parser = argparse.ArgumentParser(description="Inspect the DCC-MCP Krita plug-in installation")
+    parser = argparse.ArgumentParser(description="Check the installation of DCC Buddy for Krita")
     parser.add_argument("--destination", type=Path, help="Override the pykrita directory")
     result = doctor(parser.parse_args().destination)
     print(json.dumps(result, ensure_ascii=False, indent=2))
