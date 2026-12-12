@@ -87,7 +87,7 @@ dccmcp wait-ready --dcc-type krita
 dccmcp search --dcc-type krita --query "inspect Krita document"
 ```
 
-Keep the Krita host-side steps below: restart Krita, enable **DCC Buddy Krita**
+Keep the Krita host-side steps below: restart Krita, enable **DCC Buddy for Krita**
 in **Settings → Configure Krita → Python Plugin Manager**, and configure
 allowed file roots. The adapter itself runs outside the Krita process.
 

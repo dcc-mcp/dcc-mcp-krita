@@ -73,7 +73,7 @@ Default plug-in and configuration locations are:
 ## Verify
 
 Close Krita before editing its configuration. Then restart Krita and enable
-**DCC Buddy Krita** in **Settings → Configure Krita → Python Plugin Manager**.
+**DCC Buddy for Krita** in **Settings → Configure Krita → Python Plugin Manager**.
 The JSON result supplies the exact `[python] enable_dcc_mcp_krita=true` INI edit
 as a machine-readable `next_step`; the Plugin Manager remains the supported GUI
 alternative.
