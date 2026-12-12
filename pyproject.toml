@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dcc-mcp-krita"
-version = "0.5.1"
+version = "0.6.0"
 description = "DCC Buddy for Krita — Work with documents, painting and export through MCP"
 readme = "README.md"
 requires-python = ">=3.9"
