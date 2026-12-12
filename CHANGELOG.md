@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.5.1...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* refresh DCC Buddy branding for Krita ([17db1a3](https://github.com/dcc-mcp/dcc-mcp-krita/commit/17db1a388f7e6b66ffa197a156c4bc943c109d56))
+* refresh DCC Buddy branding for Krita ([2be66a6](https://github.com/dcc-mcp/dcc-mcp-krita/commit/2be66a693546ed5adb4f35b1793d39d41a0c4a40))
+
+
+### Documentation
+
+* match the plugin manager label ([969bb05](https://github.com/dcc-mcp/dcc-mcp-krita/commit/969bb059351b6430669bc7b6fb3b2f9c1e900ea3))
+
 ## [0.5.1](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.5.0...v0.5.1) (2026-12-04)
 
 
