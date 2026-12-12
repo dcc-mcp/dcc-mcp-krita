@@ -1,0 +1,42 @@
+{
+  "product": "DCC Buddy",
+  "host": "krita",
+  "source": "dcc-mcp/artwork",
+  "revision": "93d5f7b55ddb6877c1e3857d3e64252e6b17d667",
+  "version": "0.2.0-rc.1",
+  "manifest": "studio/adapters/manifest.json",
+  "manifestSha256": "29e3a18cd433cdf2c53e8a2fc39cbd134d61b2cbda1989c59490e35a804f4e74",
+  "assets": [
+    {
+      "path": "docs/images/dcc-mcp-krita.svg",
+      "source": "studio/adapters/krita/lockup-light.svg",
+      "sha256": "5a3c3a2bcb3b5c571931de6ddf8f5afb3a6d9d4b49d2c1e5de225ebaf77cd997"
+    },
+    {
+      "path": "docs/images/dcc-mcp-krita-dark.svg",
+      "source": "studio/adapters/krita/lockup-dark.svg",
+      "sha256": "cab2ba4c1cca62417335626526bd4d4817e83498a59ca4c46f20f48221c79c7b"
+    },
+    {
+      "path": "docs/images/dcc-buddy-krita-icon.svg",
+      "source": "studio/adapters/krita/icon-light.svg",
+      "sha256": "a0212052869988063f7f3bf9b4aee8b9c12fc449357804eb21a94c104947f2d1"
+    },
+    {
+      "path": "docs/images/dcc-buddy-krita-icon-dark.svg",
+      "source": "studio/adapters/krita/icon-dark.svg",
+      "sha256": "929fbc8cda147cd4d22ead55cd9608aae15213860c00a64f37172e75f8ba1dd7"
+    },
+    {
+      "path": "bridge/krita-plugin/dcc_mcp_krita/dcc-buddy-krita.png",
+      "source": "studio/adapters/krita/icon-dark.svg",
+      "sourceSha256": "929fbc8cda147cd4d22ead55cd9608aae15213860c00a64f37172e75f8ba1dd7",
+      "sha256": "1e70f54a58842855b0a001be54ea3cc923d9bc6db19ef05609ee3772d6cb045d",
+      "render": {
+        "engine": "@resvg/resvg-js 2.6.2",
+        "width": 32,
+        "height": 32
+      }
+    }
+  ]
+}

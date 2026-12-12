@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "dcc-mcp-krita"
 version = "0.5.1"
-description = "Typed document, layer, painting, and export automation for Krita"
+description = "DCC Buddy for Krita — Work with documents, painting and export through MCP"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -37,6 +37,7 @@ artifacts = ["src/dcc_mcp_krita/skills/**"]
 "bridge/krita-plugin/dcc_mcp_krita.desktop" = "dcc_mcp_krita/krita_plugin/dcc_mcp_krita.desktop"
 "bridge/krita-plugin/dcc_mcp_krita/__init__.py" = "dcc_mcp_krita/krita_plugin/dcc_mcp_krita/__init__.py"
 "bridge/krita-plugin/dcc_mcp_krita/runtime.py" = "dcc_mcp_krita/krita_plugin/dcc_mcp_krita/runtime.py"
+"bridge/krita-plugin/dcc_mcp_krita/dcc-buddy-krita.png" = "dcc_mcp_krita/krita_plugin/dcc_mcp_krita/dcc-buddy-krita.png"
 
 [tool.hatch.build.targets.sdist]
 include = ["src/dcc_mcp_krita", "bridge", "docs", "tests", "README.md", "install.md", "LICENSE", "CHANGELOG.md", "tools"]

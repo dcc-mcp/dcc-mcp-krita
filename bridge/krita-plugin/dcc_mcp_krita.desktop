@@ -3,5 +3,5 @@ Type=Service
 X-KDE-ServiceTypes=Krita/PythonPlugin
 X-Python-2-Compatible=false
 X-Krita-Version=28
-Name=DCC MCP Krita
-Comment=DCC MCP integration for Krita — AI-driven automation bridge
+Name=DCC Buddy for Krita
+Comment=DCC Buddy integration for Krita — AI-driven automation bridge

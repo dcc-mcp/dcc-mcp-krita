@@ -1,4 +1,9 @@
-# Install DCC-MCP Krita
+# Install DCC Buddy for Krita
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dcc-buddy-krita-icon-dark.svg">
+  <img align="right" src="docs/images/dcc-buddy-krita-icon.svg" width="32" height="32" alt="">
+</picture>
 
 The canonical copy of this guide is:
 https://raw.githubusercontent.com/dcc-mcp/dcc-mcp-krita/main/install.md
@@ -68,7 +73,7 @@ Default plug-in and configuration locations are:
 ## Verify
 
 Close Krita before editing its configuration. Then restart Krita and enable
-**DCC MCP Krita** in **Settings → Configure Krita → Python Plugin Manager**.
+**DCC Buddy for Krita** in **Settings → Configure Krita → Python Plugin Manager**.
 The JSON result supplies the exact `[python] enable_dcc_mcp_krita=true` INI edit
 as a machine-readable `next_step`; the Plugin Manager remains the supported GUI
 alternative.

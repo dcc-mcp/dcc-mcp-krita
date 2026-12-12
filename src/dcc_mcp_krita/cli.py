@@ -15,7 +15,7 @@ _LIFECYCLE_OPERATIONS = ("install", "status", "verify", "uninstall", "upgrade")
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run the DCC-MCP Krita adapter or its installer")
+    parser = argparse.ArgumentParser(description="Run or install DCC Buddy for Krita")
     subparsers = parser.add_subparsers(dest="operation", required=True)
     for operation in _LIFECYCLE_OPERATIONS:
         command = subparsers.add_parser(operation, help="%s the Krita plug-in" % operation)
