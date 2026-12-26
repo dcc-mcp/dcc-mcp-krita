@@ -25,7 +25,7 @@ typed command catalog. It never evaluates caller-provided Python or action IDs.
 **dcc-mcp-krita** — Krita adapter with typed document, layer, painting, save, and export
 workflows.
 
-It is one of **49 host adapters** in the DCC Buddy catalog. Every adapter speaks the
+It is one of **51 host adapters** in the DCC Buddy catalog. Every adapter speaks the
 same MCP protocol and builds on the same core runtime contract; each one exposes the
 tools its own host needs on top of that.
 
