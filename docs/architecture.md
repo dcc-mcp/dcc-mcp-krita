@@ -47,13 +47,15 @@ call, verifies a non-empty regular artifact, and returns SHA-256.
 
 ## Typed host operations
 
-The catalog contains 16 commands grouped as:
+The catalog contains 19 commands grouped as:
 
 - session: status, list documents, active document;
-- inspection: inspect document, list layers;
+- inspection: inspect document (including active selection bounds), list layers,
+  bounded pixel summary readback;
 - lifecycle: create, open, save, export, close;
-- layer authoring: create paint layer, fill rectangle, set properties, set
-  active layer, delete layer, flatten document.
+- layer authoring: create paint layer, fill rectangle, set/clear selection,
+  apply allowlisted filter (`invert`, selection-scoped by default), set
+  properties, set active layer, delete layer, flatten document.
 
 There is no generic `execute`, `action`, `eval`, or script command.
 

@@ -50,7 +50,7 @@ Re-run the generator after changing the catalog.
   import validation;
 - flatten or discard modified documents only with explicit typed confirmation.
 
-The bundled `krita-document-authoring` Skill exposes 16 tools. Freehand brush
+The bundled `krita-document-authoring` Skill exposes 19 tools. Freehand brush
 simulation, arbitrary Python, generic menu actions, and unrestricted filesystem
 access are intentionally outside the contract.
 
