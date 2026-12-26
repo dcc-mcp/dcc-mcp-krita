@@ -217,7 +217,9 @@ def _document_info(document: Any) -> dict[str, Any]:
 
 def _canonical_document_id(document_id: str) -> str:
     current = document_id
-    for _ in range(8):
+    visited: set[str] = set()
+    while current not in visited:
+        visited.add(current)
         target = _document_id_aliases.get(current)
         if not target or target == current:
             return current
@@ -315,12 +317,34 @@ def _selection_info(document: Any) -> dict[str, Any]:
     }
 
 
+def _wait_for_done(document: Any) -> None:
+    if hasattr(document, "waitForDone"):
+        document.waitForDone()
+
+
+def _node_color_space(document: Any, node: Any) -> tuple[str, str]:
+    color_model = node.colorModel() if hasattr(node, "colorModel") else document.colorModel()
+    color_depth = node.colorDepth() if hasattr(node, "colorDepth") else document.colorDepth()
+    return str(color_model), str(color_depth)
+
+
+def _restore_pixels(
+    document: Any, node: Any, data: bytes, x: int, y: int, width: int, height: int
+) -> None:
+    try:
+        node.setPixelData(_qt_byte_array(data), x, y, width, height)
+        document.refreshProjection()
+    except Exception:
+        pass
+
+
 def _require_rgba_u8_paint_layer(document: Any, node_id: Any, label: str) -> Any:
     node = _resolve_node(document, node_id)
     if str(node.type()).lower() != "paintlayer":
         raise HostCommandError("%s requires a paint layer" % label)
-    if str(document.colorModel()).upper() != "RGBA" or str(document.colorDepth()).upper() != "U8":
-        raise HostCommandError("%s requires an RGBA/U8 document" % label)
+    color_model, color_depth = _node_color_space(document, node)
+    if color_model.upper() != "RGBA" or color_depth.upper() != "U8":
+        raise HostCommandError("%s requires an RGBA/U8 paint layer" % label)
     return node
 
 
@@ -571,16 +595,10 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
     if method == "krita.read_pixels":
         node = _require_rgba_u8_paint_layer(document, params.get("node_id"), "read_pixels")
         x, y, width, height, _explicit = _resolve_region(document, params, MAX_FILTER_PIXELS)
+        color_model, color_depth = _node_color_space(document, node)
+        _wait_for_done(document)
         raw = bytes(node.pixelData(x, y, width, height))
-        summary = _pixel_summary(
-            raw,
-            x,
-            y,
-            width,
-            height,
-            str(document.colorModel()),
-            str(document.colorDepth()),
-        )
+        summary = _pixel_summary(raw, x, y, width, height, color_model, color_depth)
         return {
             "document_id": _document_id(document),
             "node_id": _node_id(node),
@@ -588,6 +606,8 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
         }
     if method == "krita.apply_filter":
         node = _require_rgba_u8_paint_layer(document, params.get("node_id"), "apply_filter")
+        if bool(node.locked()):
+            raise HostCommandError("apply_filter requires an unlocked paint layer")
         filter_name = _safe_text(params.get("filter_name"), "filter_name", 64).lower()
         if filter_name not in ALLOWED_FILTERS:
             raise HostCommandError(
@@ -602,6 +622,7 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
             key for key in ("x", "y", "width", "height") if params.get(key) is not None
         ]
         if use_selection and not explicit_keys:
+            _wait_for_done(document)
             sel_info = _selection_info(document)
             if sel_info["active"]:
                 sx0 = max(0, sel_info["x"])
@@ -625,20 +646,26 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
         flt = app.filter(filter_name)
         if flt is None:
             raise HostCommandError("Krita filter is unavailable: %s" % filter_name)
-        color_model = str(document.colorModel())
-        color_depth = str(document.colorDepth())
+        color_model, color_depth = _node_color_space(document, node)
+        _wait_for_done(document)
         before = bytes(node.pixelData(x, y, width, height))
         before_summary = _pixel_summary(before, x, y, width, height, color_model, color_depth)
         applied_ok = flt.apply(node, x, y, width, height)
-        if hasattr(document, "waitForDone"):
-            document.waitForDone()
+        _wait_for_done(document)
         if applied_ok is False:
             raise HostCommandError("Krita failed to apply filter: %s" % filter_name)
         applied = bytes(node.pixelData(x, y, width, height))
         if selection_mask is not None and selection_mask.count(255) != len(selection_mask):
-            after = _blend_with_mask(before, applied, selection_mask)
-            if not node.setPixelData(_qt_byte_array(after), x, y, width, height):
-                raise HostCommandError("Krita failed to composite masked filter pixels")
+            try:
+                after = _blend_with_mask(before, applied, selection_mask)
+                if not node.setPixelData(_qt_byte_array(after), x, y, width, height):
+                    raise HostCommandError("Krita failed to composite masked filter pixels")
+            except HostCommandError:
+                _restore_pixels(document, node, before, x, y, width, height)
+                raise
+            except Exception as exc:
+                _restore_pixels(document, node, before, x, y, width, height)
+                raise HostCommandError("Krita failed to composite masked filter pixels") from exc
         else:
             after = applied
         after_summary = _pixel_summary(after, x, y, width, height, color_model, color_depth)
@@ -691,10 +718,13 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
             raise HostCommandError("flatten_document requires confirm=true")
         previous_id = _document_id(document)
         document.flatten()
-        if hasattr(document, "waitForDone"):
-            document.waitForDone()
+        _wait_for_done(document)
         current_id = _document_id(document)
         if current_id != previous_id:
+            for alias, target in list(_document_id_aliases.items()):
+                if target == previous_id:
+                    _document_id_aliases[alias] = current_id
+            _document_id_aliases.pop(current_id, None)
             _document_id_aliases[previous_id] = current_id
         document.setModified(True)
         document.refreshProjection()

@@ -245,7 +245,7 @@ tools:
     source_file: scripts/read_pixels.py
 
   - name: apply_filter
-    description: Apply an allowlisted typed Krita filter (currently invert) to an RGBA/U8 paint layer, respecting the active selection by default and returning before/after pixel summaries.
+    description: Apply an allowlisted typed Krita filter (currently invert) to an RGBA/U8 paint layer. Respects the active selection by default when x, y, width, and height are omitted; supplying an explicit rectangle overrides use_selection. Returns before/after pixel summaries.
     input_schema:
       type: object
       required: [document_id, node_id, filter_name]
@@ -253,7 +253,10 @@ tools:
         document_id: {type: string, minLength: 1, maxLength: 128}
         node_id: {type: string, minLength: 1, maxLength: 128}
         filter_name: {type: string, enum: [invert]}
-        use_selection: {type: boolean, default: true}
+        use_selection:
+          type: boolean
+          default: true
+          description: Scope the filter to the active selection when no explicit x, y, width, and height rectangle is provided.
         x: {type: integer, minimum: 0}
         y: {type: integer, minimum: 0}
         width: {type: integer, minimum: 1}

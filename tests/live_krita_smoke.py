@@ -194,6 +194,19 @@ def main() -> None:
             {
                 "document_id": document_id,
                 "node_id": layers["Foreground"],
+                "x": 8,
+                "y": 8,
+                "width": 32,
+                "height": 32,
+                "color": [20, 180, 90, 255],
+            },
+        )
+        call(
+            server.mcp_url,
+            tools["fill_rectangle"],
+            {
+                "document_id": document_id,
+                "node_id": layers["Foreground"],
                 "x": 160,
                 "y": 160,
                 "width": 192,
@@ -354,6 +367,7 @@ def main() -> None:
     assert filtered["context"]["selection_applied"] is True
     assert filtered["context"]["changed_pixels"] == 192 * 192
     assert filtered["context"]["before"]["sha256"] != filtered["context"]["after"]["sha256"]
+    assert filtered["context"]["after"]["first_pixel_rgba"] == [98, 155, 0, 255]
     assert before_outside["context"]["sha256"] == after_outside["context"]["sha256"]
     assert reopened_pixels["context"]["sha256"] == filtered["context"]["after"]["sha256"]
     assert inspected["context"]["layer_count"] >= 3
