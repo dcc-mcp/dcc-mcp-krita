@@ -136,6 +136,9 @@ def main() -> None:
             "export_document",
             "create_paint_layer",
             "fill_rectangle",
+            "set_selection",
+            "read_pixels",
+            "apply_filter",
             "set_layer_properties",
             "set_active_layer",
             "delete_layer",
@@ -191,6 +194,19 @@ def main() -> None:
             {
                 "document_id": document_id,
                 "node_id": layers["Foreground"],
+                "x": 8,
+                "y": 8,
+                "width": 32,
+                "height": 32,
+                "color": [20, 180, 90, 255],
+            },
+        )
+        call(
+            server.mcp_url,
+            tools["fill_rectangle"],
+            {
+                "document_id": document_id,
+                "node_id": layers["Foreground"],
                 "x": 160,
                 "y": 160,
                 "width": 192,
@@ -207,6 +223,51 @@ def main() -> None:
             server.mcp_url,
             tools["set_active_layer"],
             {"document_id": document_id, "node_id": layers["Foreground"]},
+        )
+        selected = call(
+            server.mcp_url,
+            tools["set_selection"],
+            {
+                "document_id": document_id,
+                "mode": "rect",
+                "x": 160,
+                "y": 160,
+                "width": 192,
+                "height": 192,
+            },
+        )
+        before_outside = call(
+            server.mcp_url,
+            tools["read_pixels"],
+            {
+                "document_id": document_id,
+                "node_id": layers["Foreground"],
+                "x": 0,
+                "y": 0,
+                "width": 64,
+                "height": 64,
+            },
+        )
+        filtered = call(
+            server.mcp_url,
+            tools["apply_filter"],
+            {
+                "document_id": document_id,
+                "node_id": layers["Foreground"],
+                "filter_name": "invert",
+            },
+        )
+        after_outside = call(
+            server.mcp_url,
+            tools["read_pixels"],
+            {
+                "document_id": document_id,
+                "node_id": layers["Foreground"],
+                "x": 0,
+                "y": 0,
+                "width": 64,
+                "height": 64,
+            },
         )
         inspected = call(
             server.mcp_url,
@@ -241,9 +302,31 @@ def main() -> None:
         reopened = call(
             server.mcp_url,
             tools["open_document"],
-            {"path": str(png), "timeout_secs": 300},
+            {"path": str(kra), "timeout_secs": 300},
         )
         reopened_id = reopened["context"]["document_id"]
+        reopened_layers = call(
+            server.mcp_url,
+            tools["list_layers"],
+            {"document_id": reopened_id},
+        )
+        reopened_fg = next(
+            item["node_id"]
+            for item in reopened_layers["context"]["layers"]
+            if item["name"] == "Foreground"
+        )
+        reopened_pixels = call(
+            server.mcp_url,
+            tools["read_pixels"],
+            {
+                "document_id": reopened_id,
+                "node_id": reopened_fg,
+                "x": 160,
+                "y": 160,
+                "width": 192,
+                "height": 192,
+            },
+        )
         disposable = call(
             server.mcp_url,
             tools["create_paint_layer"],
@@ -272,7 +355,21 @@ def main() -> None:
 
     assert status["success"] is True
     assert status["context"]["authenticated"] is True
-    assert status["context"]["command_count"] == 16
+    assert status["context"]["command_count"] == 19
+    assert selected["context"]["selection"] == {
+        "active": True,
+        "x": 160,
+        "y": 160,
+        "width": 192,
+        "height": 192,
+    }
+    assert inspected["context"]["selection"]["active"] is True
+    assert filtered["context"]["selection_applied"] is True
+    assert filtered["context"]["changed_pixels"] == 192 * 192
+    assert filtered["context"]["before"]["sha256"] != filtered["context"]["after"]["sha256"]
+    assert filtered["context"]["after"]["first_pixel_rgba"] == [98, 155, 0, 255]
+    assert before_outside["context"]["sha256"] == after_outside["context"]["sha256"]
+    assert reopened_pixels["context"]["sha256"] == filtered["context"]["after"]["sha256"]
     assert inspected["context"]["layer_count"] >= 3
     assert set(layers).issubset({item["name"] for item in listed_layers["context"]["layers"]})
     assert len(listed_documents["context"]["documents"]) >= 1
@@ -288,6 +385,23 @@ def main() -> None:
                 "krita_version": status["context"]["krita_version"],
                 "typed_tools": len(tools),
                 "layers": sorted(layers),
+                "selection": selected["context"]["selection"],
+                "filter": {
+                    "filter_name": filtered["context"]["filter_name"],
+                    "selection_applied": filtered["context"]["selection_applied"],
+                    "changed_pixels": filtered["context"]["changed_pixels"],
+                    "before_first_rgba": filtered["context"]["before"]["first_pixel_rgba"],
+                    "after_first_rgba": filtered["context"]["after"]["first_pixel_rgba"],
+                    "before_sha256": filtered["context"]["before"]["sha256"],
+                    "after_sha256": filtered["context"]["after"]["sha256"],
+                    "outside_unchanged": (
+                        before_outside["context"]["sha256"] == after_outside["context"]["sha256"]
+                    ),
+                    "reopened_matches": (
+                        reopened_pixels["context"]["sha256"]
+                        == filtered["context"]["after"]["sha256"]
+                    ),
+                },
                 "kra": {"path": str(kra), "bytes": kra.stat().st_size, "sha256": sha256(kra)},
                 "png": {"path": str(png), "bytes": png.stat().st_size, "sha256": sha256(png)},
             },

@@ -39,9 +39,22 @@ class FakeNode:
         self._visible = True
         self._locked = False
         self._opacity = 255
+        self._color_model = "RGBA"
+        self._color_depth = "U8"
         self._children: list[FakeNode] = []
         self._parent: FakeNode | None = None
         self.pixel_write: tuple[bytes, int, int, int, int] | None = None
+        self._pixels: bytearray | None = None
+        self._doc_width = 0
+        self._doc_height = 0
+        self.events: list[str] | None = None
+
+    def _ensure_buffer(self, width: int, height: int) -> bytearray:
+        if self._pixels is None:
+            self._doc_width = width
+            self._doc_height = height
+            self._pixels = bytearray(width * height * 4)
+        return self._pixels
 
     def uniqueId(self) -> FakeUuid:  # noqa: N802
         return FakeUuid(self._id)
@@ -73,6 +86,12 @@ class FakeNode:
     def setOpacity(self, value: int) -> None:  # noqa: N802
         self._opacity = value
 
+    def colorModel(self) -> str:  # noqa: N802
+        return self._color_model
+
+    def colorDepth(self) -> str:  # noqa: N802
+        return self._color_depth
+
     def childNodes(self) -> list["FakeNode"]:  # noqa: N802
         return list(self._children)
 
@@ -94,8 +113,81 @@ class FakeNode:
     def setPixelData(  # noqa: N802
         self, value: bytes, x: int, y: int, width: int, height: int
     ) -> bool:
-        self.pixel_write = (bytes(value), x, y, width, height)
+        raw = bytes(value)
+        self.pixel_write = (raw, x, y, width, height)
+        if self._doc_width > 0 and self._doc_height > 0:
+            buf = self._ensure_buffer(self._doc_width, self._doc_height)
+            for row in range(height):
+                dst_start = ((y + row) * self._doc_width + x) * 4
+                src_start = row * width * 4
+                buf[dst_start : dst_start + width * 4] = raw[src_start : src_start + width * 4]
         return True
+
+    def pixelData(self, x: int, y: int, width: int, height: int) -> bytes:  # noqa: N802
+        if self.events is not None:
+            self.events.append("node.pixelData")
+        buf = self._ensure_buffer(self._doc_width or (x + width), self._doc_height or (y + height))
+        out = bytearray(width * height * 4)
+        for row in range(height):
+            src_start = ((y + row) * self._doc_width + x) * 4
+            dst_start = row * width * 4
+            out[dst_start : dst_start + width * 4] = buf[src_start : src_start + width * 4]
+        return bytes(out)
+
+
+class FakeSelection:
+    def __init__(self) -> None:
+        self._x = 0
+        self._y = 0
+        self._width = 0
+        self._height = 0
+        self._mask: bytearray = bytearray()
+
+    def select(self, x: int, y: int, width: int, height: int, value: int) -> None:
+        self._x = x
+        self._y = y
+        self._width = width
+        self._height = height
+        self._mask = bytearray([value] * (width * height))
+
+    def x(self) -> int:
+        return self._x
+
+    def y(self) -> int:
+        return self._y
+
+    def width(self) -> int:
+        return self._width
+
+    def height(self) -> int:
+        return self._height
+
+    def pixelData(self, x: int, y: int, width: int, height: int) -> bytes:  # noqa: N802
+        if hasattr(self, "events") and self.events is not None:
+            self.events.append("selection.pixelData")
+        out = bytearray(width * height)
+        for row in range(height):
+            for col in range(width):
+                sx = x + col - self._x
+                sy = y + row - self._y
+                if 0 <= sx < self._width and 0 <= sy < self._height:
+                    out[row * width + col] = self._mask[sy * self._width + sx]
+        return bytes(out)
+
+
+class FakeFilter:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def apply(self, node: FakeNode, x: int, y: int, width: int, height: int) -> bool:
+        if self.name != "invert":
+            return False
+        raw = bytearray(node.pixelData(x, y, width, height))
+        for offset in range(0, len(raw), 4):
+            raw[offset] = 255 - raw[offset]
+            raw[offset + 1] = 255 - raw[offset + 1]
+            raw[offset + 2] = 255 - raw[offset + 2]
+        return node.setPixelData(bytes(raw), x, y, width, height)
 
 
 class FakeDocument:
@@ -109,7 +201,9 @@ class FakeDocument:
         self._closed = False
         self._root = FakeNode("root", "grouplayer")
         self._active: FakeNode | None = None
+        self._selection: FakeSelection | None = None
         self.flattened = False
+        self.events: list[str] = []
 
     def name(self) -> str:
         return self._name
@@ -157,9 +251,22 @@ class FakeDocument:
         self._active = node
 
     def createNode(self, name: str, node_type: str) -> FakeNode:  # noqa: N802
-        return FakeNode(name, node_type)
+        node = FakeNode(name, node_type)
+        node._ensure_buffer(self._width, self._height)
+        return node
+
+    def selection(self) -> FakeSelection | None:
+        return self._selection
+
+    def setSelection(self, selection: FakeSelection | None) -> None:  # noqa: N802
+        self._selection = selection
 
     def refreshProjection(self) -> None:  # noqa: N802
+        self.events.append("refreshProjection")
+        return None
+
+    def waitForDone(self) -> None:  # noqa: N802
+        self.events.append("waitForDone")
         return None
 
     def saveAs(self, path: str) -> bool:  # noqa: N802
@@ -174,6 +281,7 @@ class FakeDocument:
 
     def flatten(self) -> None:
         self.flattened = True
+        self._root = FakeNode("flattened-root", "grouplayer")
         self._root._children = [FakeNode("flattened", "paintlayer")]
 
     def close(self) -> bool:
@@ -227,6 +335,11 @@ class FakeApp:
         self._documents.append(document)
         return document
 
+    def filter(self, name: str) -> FakeFilter | None:
+        if name == "invert":
+            return FakeFilter(name)
+        return None
+
 
 class FakeInfoObject:
     def __init__(self) -> None:
@@ -254,6 +367,7 @@ def runtime(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     krita_module = types.ModuleType("krita")
     krita_module.Krita = FakeKrita  # type: ignore[attr-defined]
     krita_module.InfoObject = FakeInfoObject  # type: ignore[attr-defined]
+    krita_module.Selection = FakeSelection  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "krita", krita_module)
 
     qt_core = types.ModuleType("PyQt5.QtCore")
@@ -336,6 +450,11 @@ def test_destructive_commands_require_explicit_confirmation(runtime) -> None:
         "krita.flatten_document", {"document_id": document_id, "confirm": True}
     )
     assert flattened["flattened"] is True
+    assert flattened["document_id"] != document_id
+    closed = module._execute_command(
+        "krita.close_document", {"document_id": document_id, "discard_changes": True}
+    )
+    assert closed["closed"] is True
 
 
 def test_delete_layer_and_output_root_enforcement(runtime, tmp_path: Path) -> None:
@@ -374,7 +493,7 @@ def test_dispatch_executes_on_pump_thread(runtime) -> None:
         time.sleep(0.01)
     thread.join(timeout=1)
     assert result["main_thread_id"] == threading.get_ident()
-    assert result["command_count"] == 16
+    assert result["command_count"] == 19
     assert result["python_version"] == sys.version.split()[0]
 
 
@@ -406,3 +525,320 @@ def test_bridge_rejects_invalid_token_without_dispatch(runtime) -> None:
         server.shutdown()
         server.server_close()
         thread.join(timeout=1)
+
+
+def test_selection_read_pixels_and_invert_filter(runtime) -> None:
+    module, app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "FilterSlice"}
+    )
+    doc_id = created["document_id"]
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Base"}
+    )
+    node_id = layer["node_id"]
+    module._execute_command(
+        "krita.fill_rectangle",
+        {
+            "document_id": doc_id,
+            "node_id": node_id,
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 4,
+            "color": [20, 40, 60, 255],
+        },
+    )
+
+    inspected_empty = module._execute_command("krita.inspect_document", {"document_id": doc_id})
+    assert inspected_empty["selection"] == {
+        "active": False,
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+    }
+
+    selected = module._execute_command(
+        "krita.set_selection",
+        {"document_id": doc_id, "mode": "rect", "x": 1, "y": 1, "width": 2, "height": 2},
+    )
+    assert selected["selection"] == {
+        "active": True,
+        "x": 1,
+        "y": 1,
+        "width": 2,
+        "height": 2,
+    }
+    inspected = module._execute_command("krita.inspect_document", {"document_id": doc_id})
+    assert inspected["selection"]["active"] is True
+
+    applied = module._execute_command(
+        "krita.apply_filter",
+        {"document_id": doc_id, "node_id": node_id, "filter_name": "invert"},
+    )
+    assert applied["selection_applied"] is True
+    assert applied["region"] == {"x": 1, "y": 1, "width": 2, "height": 2}
+    assert applied["changed_pixels"] == 4
+    assert applied["before"]["first_pixel_rgba"] == [20, 40, 60, 255]
+    assert applied["after"]["first_pixel_rgba"] == [235, 215, 195, 255]
+    assert applied["before"]["sha256"] != applied["after"]["sha256"]
+
+    outside = module._execute_command(
+        "krita.read_pixels",
+        {"document_id": doc_id, "node_id": node_id, "x": 0, "y": 0, "width": 1, "height": 1},
+    )
+    assert outside["first_pixel_rgba"] == [20, 40, 60, 255]
+
+    inside = module._execute_command(
+        "krita.read_pixels",
+        {"document_id": doc_id, "node_id": node_id, "x": 1, "y": 1, "width": 2, "height": 2},
+    )
+    assert inside["sha256"] == applied["after"]["sha256"]
+
+    # Partial selection mask blends proportionally instead of overwriting unselected pixels.
+    doc = app.documents()[0]
+    sel = FakeSelection()
+    sel.select(0, 0, 2, 1, 128)
+    doc.setSelection(sel)
+    blended = module._execute_command(
+        "krita.apply_filter",
+        {"document_id": doc_id, "node_id": node_id, "filter_name": "invert"},
+    )
+    assert blended["selection_applied"] is True
+    assert blended["changed_pixels"] == 2
+    assert 20 < blended["after"]["first_pixel_rgba"][0] < 235
+
+    cleared = module._execute_command(
+        "krita.set_selection", {"document_id": doc_id, "mode": "none"}
+    )
+    assert cleared["selection"]["active"] is False
+
+    all_sel = module._execute_command("krita.set_selection", {"document_id": doc_id, "mode": "all"})
+    assert all_sel["selection"] == {"active": True, "x": 0, "y": 0, "width": 4, "height": 4}
+
+
+def test_selection_filter_and_pixel_validation_errors(runtime) -> None:
+    module, _app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "Validation"}
+    )
+    doc_id = created["document_id"]
+    group = _app.documents()[0].createNode("Group", "grouplayer")
+    _app.documents()[0].rootNode().addChildNode(group, None)
+    group_id = group.uniqueId().toString()
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Paint"}
+    )
+    node_id = layer["node_id"]
+
+    with pytest.raises(module.HostCommandError, match="mode must be"):
+        module._execute_command("krita.set_selection", {"document_id": doc_id, "mode": "feather"})
+    with pytest.raises(module.HostCommandError, match="width must be between"):
+        module._execute_command(
+            "krita.set_selection",
+            {"document_id": doc_id, "mode": "rect", "x": 3, "y": 0, "width": 2, "height": 1},
+        )
+    with pytest.raises(module.HostCommandError, match="Unsupported filter_name"):
+        module._execute_command(
+            "krita.apply_filter",
+            {"document_id": doc_id, "node_id": node_id, "filter_name": "python_eval"},
+        )
+    with pytest.raises(module.HostCommandError, match="all be provided together"):
+        module._execute_command(
+            "krita.read_pixels",
+            {"document_id": doc_id, "node_id": node_id, "x": 0, "width": 2},
+        )
+    with pytest.raises(module.HostCommandError, match="paint layer"):
+        module._execute_command(
+            "krita.apply_filter",
+            {"document_id": doc_id, "node_id": group_id, "filter_name": "invert"},
+        )
+    with pytest.raises(module.HostCommandError, match="paint layer"):
+        module._execute_command(
+            "krita.read_pixels",
+            {"document_id": doc_id, "node_id": group_id},
+        )
+
+
+def test_rejects_non_rgba_u8_layer_in_rgba_u8_document(runtime) -> None:
+    module, app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "MixedColorspace"}
+    )
+    doc_id = created["document_id"]
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Gray16"}
+    )
+    node_id = layer["node_id"]
+    doc = app.documents()[0]
+    node = doc.rootNode().childNodes()[0]
+    node._color_model = "GRAYA"
+    node._color_depth = "U16"
+
+    for method, extra in (
+        ("krita.read_pixels", {}),
+        ("krita.apply_filter", {"filter_name": "invert"}),
+        (
+            "krita.fill_rectangle",
+            {"x": 0, "y": 0, "width": 1, "height": 1, "color": [10, 20, 30, 255]},
+        ),
+    ):
+        with pytest.raises(module.HostCommandError, match="RGBA/U8 paint layer"):
+            module._execute_command(method, {"document_id": doc_id, "node_id": node_id, **extra})
+
+
+def test_apply_filter_rejects_locked_layer_without_mutating_document(
+    runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module, app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "LockedLayer"}
+    )
+    doc_id = created["document_id"]
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Locked"}
+    )
+    node_id = layer["node_id"]
+    doc = app.documents()[0]
+    node = doc.rootNode().childNodes()[0]
+    node.setLocked(True)
+    doc.setModified(False)
+
+    apply_calls = 0
+
+    def fail_if_called(*_args: Any, **_kwargs: Any) -> None:
+        nonlocal apply_calls
+        apply_calls += 1
+
+    monkeypatch.setattr(FakeFilter, "apply", fail_if_called)
+    with pytest.raises(module.HostCommandError, match="unlocked paint layer"):
+        module._execute_command(
+            "krita.apply_filter",
+            {"document_id": doc_id, "node_id": node_id, "filter_name": "invert"},
+        )
+    assert apply_calls == 0
+    assert doc.modified() is False
+
+
+def test_wait_for_done_precedes_pixel_and_selection_reads(runtime) -> None:
+    module, app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "SyncOrder"}
+    )
+    doc_id = created["document_id"]
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Base"}
+    )
+    node_id = layer["node_id"]
+    doc = app.documents()[0]
+    node = doc.rootNode().childNodes()[0]
+    sel = FakeSelection()
+    sel.select(0, 0, 2, 2, 255)
+    doc.setSelection(sel)
+
+    node.events = doc.events
+    sel.events = doc.events  # type: ignore[attr-defined]
+
+    doc.events.clear()
+    module._execute_command("krita.read_pixels", {"document_id": doc_id, "node_id": node_id})
+    assert doc.events[0] == "waitForDone"
+    assert doc.events.index("waitForDone") < doc.events.index("node.pixelData")
+
+    doc.events.clear()
+    module._execute_command(
+        "krita.apply_filter",
+        {"document_id": doc_id, "node_id": node_id, "filter_name": "invert"},
+    )
+    sel_idx = doc.events.index("selection.pixelData")
+    assert "waitForDone" in doc.events[:sel_idx]
+    before_idx = doc.events.index("node.pixelData", sel_idx)
+    assert "waitForDone" in doc.events[sel_idx:before_idx]
+    last_pixel_idx = len(doc.events) - 1 - doc.events[::-1].index("node.pixelData")
+    assert "waitForDone" in doc.events[before_idx:last_pixel_idx]
+
+
+@pytest.mark.parametrize("failure_mode", ["return_false", "raise"])
+def test_apply_filter_restores_pixels_when_mask_composite_fails(runtime, failure_mode: str) -> None:
+    module, app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "Rollback"}
+    )
+    doc_id = created["document_id"]
+    layer = module._execute_command(
+        "krita.create_paint_layer", {"document_id": doc_id, "name": "Paint"}
+    )
+    node_id = layer["node_id"]
+    module._execute_command(
+        "krita.fill_rectangle",
+        {
+            "document_id": doc_id,
+            "node_id": node_id,
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 4,
+            "color": [20, 40, 60, 255],
+        },
+    )
+    doc = app.documents()[0]
+    node = doc.rootNode().childNodes()[0]
+    before_bytes = bytes(node.pixelData(0, 0, 4, 4))
+
+    sel = FakeSelection()
+    sel.select(0, 0, 2, 2, 128)
+    doc.setSelection(sel)
+    doc.setModified(False)
+
+    real_set_pixel_data = node.setPixelData
+    calls = 0
+
+    def fail_composite_once(value: bytes, x: int, y: int, width: int, height: int) -> bool:
+        nonlocal calls
+        calls += 1
+        # Call 1 comes from FakeFilter.apply; call 2 is the masked composite write.
+        if calls == 2:
+            if failure_mode == "raise":
+                raise RuntimeError("simulated mask write error")
+            return False
+        return real_set_pixel_data(value, x, y, width, height)
+
+    node.setPixelData = fail_composite_once  # type: ignore[method-assign]
+    doc.events.clear()
+    with pytest.raises(module.HostCommandError, match="composite masked filter pixels"):
+        module._execute_command(
+            "krita.apply_filter",
+            {"document_id": doc_id, "node_id": node_id, "filter_name": "invert"},
+        )
+    assert calls == 3
+    assert bytes(node.pixelData(0, 0, 4, 4)) == before_bytes
+    assert "refreshProjection" in doc.events
+    assert doc.modified() is False
+
+
+def test_flatten_document_aliases_survive_more_than_eight_flattens_and_clean_on_close(
+    runtime,
+) -> None:
+    module, _app = runtime
+    created = module._execute_command(
+        "krita.create_document", {"width": 4, "height": 4, "name": "MultiFlatten"}
+    )
+    original_id = created["document_id"]
+    latest_id = original_id
+    for _ in range(10):
+        flattened = module._execute_command(
+            "krita.flatten_document", {"document_id": original_id, "confirm": True}
+        )
+        assert flattened["document_id"] != latest_id
+        latest_id = flattened["document_id"]
+
+    inspected = module._execute_command("krita.inspect_document", {"document_id": original_id})
+    assert inspected["document_id"] == latest_id
+
+    closed = module._execute_command(
+        "krita.close_document", {"document_id": original_id, "discard_changes": True}
+    )
+    assert closed["closed"] is True
+    assert closed["document_id"] == latest_id
+    assert original_id not in module._document_id_aliases
+    assert module._document_id_aliases == {}

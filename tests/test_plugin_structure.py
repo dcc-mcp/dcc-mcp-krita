@@ -98,7 +98,8 @@ class TestInstall:
         content = (tmp_path / "dcc_mcp_krita.desktop").read_text(encoding="utf-8")
         assert "Name=DCC Buddy for Krita" in content
         assert (tmp_path / "dcc_mcp_krita" / "dcc-buddy-krita.png").is_file()
-        assert "Krita/PythonPlugin" in content
+        assert "ServiceTypes=Krita/PythonPlugin" in content.splitlines()
+        assert "X-KDE-Library=dcc_mcp_krita" in content
         assert "X-Krita-Version" in content
 
     def test_install_module_is_valid_python(self, tmp_path: Path) -> None:

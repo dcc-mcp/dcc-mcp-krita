@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Service
-X-KDE-ServiceTypes=Krita/PythonPlugin
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=dcc_mcp_krita
 X-Python-2-Compatible=false
 X-Krita-Version=28
 Name=DCC Buddy for Krita

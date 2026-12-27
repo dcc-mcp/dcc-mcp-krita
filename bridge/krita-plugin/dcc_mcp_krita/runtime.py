@@ -22,9 +22,12 @@ MAX_REQUEST_BYTES = 1024 * 1024
 MAX_QUEUE_DEPTH = 32
 MAX_TREE_NODES = 20_000
 MAX_FILL_PIXELS = 16_777_216
+MAX_FILTER_PIXELS = 4_194_304
 MAX_DOCUMENT_PIXELS = 100_000_000
 MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_COMMAND_TIMEOUT_SECS = 1_800.0
+ALLOWED_FILTERS = frozenset({"invert"})
+SELECTION_MODES = frozenset({"rect", "all", "none"})
 OPEN_SUFFIXES = frozenset(
     {".kra", ".ora", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".psd", ".exr"}
 )
@@ -50,6 +53,7 @@ _bridge_thread: Optional[threading.Thread] = None
 _bridge_server: Optional[socketserver.ThreadingTCPServer] = None
 _command_timer: Any = None
 _bridge_token = ""
+_document_id_aliases: dict[str, str] = {}
 
 
 def _split_roots(value: str) -> tuple[Path, ...]:
@@ -172,6 +176,9 @@ def _load_or_create_token() -> str:
 
 
 def _document_id(document: Any) -> str:
+    root = document.rootNode()
+    if root is not None:
+        return "doc-%s" % _node_id(root)
     return "doc-%x" % id(document)
 
 
@@ -208,8 +215,20 @@ def _document_info(document: Any) -> dict[str, Any]:
     }
 
 
+def _canonical_document_id(document_id: str) -> str:
+    current = document_id
+    visited: set[str] = set()
+    while current not in visited:
+        visited.add(current)
+        target = _document_id_aliases.get(current)
+        if not target or target == current:
+            return current
+        current = target
+    return current
+
+
 def _resolve_document(app: Any, value: Any) -> Any:
-    document_id = _safe_text(value, "document_id", 128)
+    document_id = _canonical_document_id(_safe_text(value, "document_id", 128))
     for document in app.documents():
         if _document_id(document) == document_id:
             return document
@@ -273,6 +292,150 @@ def _file_digest(path: Path) -> dict[str, Any]:
     return {"path": str(path), "bytes": path.stat().st_size, "sha256": digest.hexdigest()}
 
 
+def _qt_byte_array(data: bytes) -> Any:
+    try:
+        from PyQt5.QtCore import QByteArray
+    except ImportError:
+        from PySide2.QtCore import QByteArray
+    return QByteArray(data)
+
+
+def _selection_info(document: Any) -> dict[str, Any]:
+    selection = document.selection()
+    if selection is None:
+        return {"active": False, "x": 0, "y": 0, "width": 0, "height": 0}
+    width = int(selection.width())
+    height = int(selection.height())
+    if width <= 0 or height <= 0:
+        return {"active": False, "x": 0, "y": 0, "width": 0, "height": 0}
+    return {
+        "active": True,
+        "x": int(selection.x()),
+        "y": int(selection.y()),
+        "width": width,
+        "height": height,
+    }
+
+
+def _wait_for_done(document: Any) -> None:
+    if hasattr(document, "waitForDone"):
+        document.waitForDone()
+
+
+def _node_color_space(document: Any, node: Any) -> tuple[str, str]:
+    color_model = node.colorModel() if hasattr(node, "colorModel") else document.colorModel()
+    color_depth = node.colorDepth() if hasattr(node, "colorDepth") else document.colorDepth()
+    return str(color_model), str(color_depth)
+
+
+def _restore_pixels(
+    document: Any, node: Any, data: bytes, x: int, y: int, width: int, height: int
+) -> None:
+    try:
+        node.setPixelData(_qt_byte_array(data), x, y, width, height)
+        document.refreshProjection()
+    except Exception:
+        pass
+
+
+def _require_rgba_u8_paint_layer(document: Any, node_id: Any, label: str) -> Any:
+    node = _resolve_node(document, node_id)
+    if str(node.type()).lower() != "paintlayer":
+        raise HostCommandError("%s requires a paint layer" % label)
+    color_model, color_depth = _node_color_space(document, node)
+    if color_model.upper() != "RGBA" or color_depth.upper() != "U8":
+        raise HostCommandError("%s requires an RGBA/U8 paint layer" % label)
+    return node
+
+
+def _resolve_region(
+    document: Any,
+    params: Mapping[str, Any],
+    max_pixels: int,
+) -> tuple[int, int, int, int, bool]:
+    keys = ("x", "y", "width", "height")
+    present = [key for key in keys if params.get(key) is not None]
+    doc_width = int(document.width())
+    doc_height = int(document.height())
+    if not present:
+        if doc_width * doc_height > max_pixels:
+            raise HostCommandError("Region exceeds the configured pixel limit")
+        return 0, 0, doc_width, doc_height, False
+    if len(present) != 4:
+        raise HostCommandError("x, y, width, and height must all be provided together")
+    x = _bounded_int(params.get("x"), "x", 0, doc_width - 1)
+    y = _bounded_int(params.get("y"), "y", 0, doc_height - 1)
+    width = _bounded_int(params.get("width"), "width", 1, doc_width - x)
+    height = _bounded_int(params.get("height"), "height", 1, doc_height - y)
+    if width * height > max_pixels:
+        raise HostCommandError("Region exceeds the configured pixel limit")
+    return x, y, width, height, True
+
+
+def _pixel_summary(
+    data: bytes,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    color_model: str,
+    color_depth: str,
+) -> dict[str, Any]:
+    pixel_count = width * height
+    expected_bytes = pixel_count * 4
+    if len(data) != expected_bytes:
+        raise HostCommandError("Krita returned unexpected pixel buffer length")
+    mean_b = sum(data[0::4]) / pixel_count
+    mean_g = sum(data[1::4]) / pixel_count
+    mean_r = sum(data[2::4]) / pixel_count
+    mean_a = sum(data[3::4]) / pixel_count
+    return {
+        "x": x,
+        "y": y,
+        "width": width,
+        "height": height,
+        "pixel_count": pixel_count,
+        "color_model": color_model,
+        "color_depth": color_depth,
+        "byte_length": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "mean_rgba": [
+            round(mean_r, 2),
+            round(mean_g, 2),
+            round(mean_b, 2),
+            round(mean_a, 2),
+        ],
+        "first_pixel_rgba": [data[2], data[1], data[0], data[3]],
+        "last_pixel_rgba": [data[-2], data[-3], data[-4], data[-1]],
+    }
+
+
+def _blend_with_mask(before: bytes, after: bytes, mask: bytes) -> bytes:
+    if len(before) != len(after) or len(mask) * 4 != len(before):
+        raise HostCommandError("Selection mask size does not match pixel buffer")
+    out = bytearray(before)
+    for idx, weight in enumerate(mask):
+        if weight == 255:
+            offset = idx * 4
+            out[offset : offset + 4] = after[offset : offset + 4]
+        elif weight > 0:
+            offset = idx * 4
+            inv = 255 - weight
+            for channel in range(4):
+                out[offset + channel] = (
+                    before[offset + channel] * inv + after[offset + channel] * weight + 127
+                ) // 255
+    return bytes(out)
+
+
+def _count_changed_pixels(before: bytes, after: bytes) -> int:
+    return sum(
+        1
+        for offset in range(0, len(before), 4)
+        if before[offset : offset + 4] != after[offset : offset + 4]
+    )
+
+
 def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
     from krita import InfoObject, Krita
 
@@ -288,7 +451,7 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
             "authenticated": True,
             "main_thread_id": threading.get_ident(),
             "allowed_roots": [str(root) for root in _allowed_roots()],
-            "command_count": 16,
+            "command_count": 19,
             "arbitrary_script_input": False,
         }
     if method in {"krita.list_documents", "krita.list_images"}:
@@ -319,7 +482,12 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
     document = _resolve_document(app, params.get("document_id"))
     if method in {"krita.inspect_document", "krita.list_layers"}:
         layers = _walk_nodes(document.rootNode())
-        result = {**_document_info(document), "layer_count": len(layers), "layers": layers}
+        result = {
+            **_document_info(document),
+            "layer_count": len(layers),
+            "layers": layers,
+            "selection": _selection_info(document),
+        }
         return result if method == "krita.inspect_document" else layers
     if method == "krita.save_document":
         overwrite = bool(params.get("overwrite", False))
@@ -377,14 +545,7 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
             item for item in _walk_nodes(document.rootNode()) if item["node_id"] == _node_id(node)
         )
     if method == "krita.fill_rectangle":
-        node = _resolve_node(document, params.get("node_id"))
-        if str(node.type()).lower() != "paintlayer":
-            raise HostCommandError("fill_rectangle requires a paint layer")
-        if (
-            str(document.colorModel()).upper() != "RGBA"
-            or str(document.colorDepth()).upper() != "U8"
-        ):
-            raise HostCommandError("fill_rectangle requires an RGBA/U8 document")
+        node = _require_rgba_u8_paint_layer(document, params.get("node_id"), "fill_rectangle")
         x = _bounded_int(params.get("x"), "x", 0, int(document.width()) - 1)
         y = _bounded_int(params.get("y"), "y", 0, int(document.height()) - 1)
         width = _bounded_int(params.get("width"), "width", 1, int(document.width()) - x)
@@ -399,15 +560,127 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
             channels.append(255)
         red, green, blue, alpha = channels
         data = bytes((blue, green, red, alpha)) * (width * height)
-        try:
-            from PyQt5.QtCore import QByteArray
-        except ImportError:
-            from PySide2.QtCore import QByteArray
-        if not node.setPixelData(QByteArray(data), x, y, width, height):
+        if not node.setPixelData(_qt_byte_array(data), x, y, width, height):
             raise HostCommandError("Krita failed to write paint-layer pixels")
         document.setModified(True)
         document.refreshProjection()
         return {"node_id": _node_id(node), "x": x, "y": y, "width": width, "height": height}
+    if method == "krita.set_selection":
+        mode = _safe_text(params.get("mode"), "mode", 16).lower()
+        if mode not in SELECTION_MODES:
+            raise HostCommandError("mode must be one of: rect, all, none")
+        if mode == "none":
+            document.setSelection(None)
+        else:
+            from krita import Selection
+
+            doc_width = int(document.width())
+            doc_height = int(document.height())
+            if mode == "all":
+                x, y, width, height = 0, 0, doc_width, doc_height
+            else:
+                x = _bounded_int(params.get("x"), "x", 0, doc_width - 1)
+                y = _bounded_int(params.get("y"), "y", 0, doc_height - 1)
+                width = _bounded_int(params.get("width"), "width", 1, doc_width - x)
+                height = _bounded_int(params.get("height"), "height", 1, doc_height - y)
+            selection = Selection()
+            selection.select(x, y, width, height, 255)
+            document.setSelection(selection)
+        document.refreshProjection()
+        return {
+            "document_id": _document_id(document),
+            "mode": mode,
+            "selection": _selection_info(document),
+        }
+    if method == "krita.read_pixels":
+        node = _require_rgba_u8_paint_layer(document, params.get("node_id"), "read_pixels")
+        x, y, width, height, _explicit = _resolve_region(document, params, MAX_FILTER_PIXELS)
+        color_model, color_depth = _node_color_space(document, node)
+        _wait_for_done(document)
+        raw = bytes(node.pixelData(x, y, width, height))
+        summary = _pixel_summary(raw, x, y, width, height, color_model, color_depth)
+        return {
+            "document_id": _document_id(document),
+            "node_id": _node_id(node),
+            **summary,
+        }
+    if method == "krita.apply_filter":
+        node = _require_rgba_u8_paint_layer(document, params.get("node_id"), "apply_filter")
+        if bool(node.locked()):
+            raise HostCommandError("apply_filter requires an unlocked paint layer")
+        filter_name = _safe_text(params.get("filter_name"), "filter_name", 64).lower()
+        if filter_name not in ALLOWED_FILTERS:
+            raise HostCommandError(
+                "Unsupported filter_name; allowed filters: %s" % ", ".join(sorted(ALLOWED_FILTERS))
+            )
+        use_selection = bool(params.get("use_selection", True))
+        selection_applied = False
+        selection_mask: Optional[bytes] = None
+        doc_width = int(document.width())
+        doc_height = int(document.height())
+        explicit_keys = [
+            key for key in ("x", "y", "width", "height") if params.get(key) is not None
+        ]
+        if use_selection and not explicit_keys:
+            _wait_for_done(document)
+            sel_info = _selection_info(document)
+            if sel_info["active"]:
+                sx0 = max(0, sel_info["x"])
+                sy0 = max(0, sel_info["y"])
+                sx1 = min(doc_width, sel_info["x"] + sel_info["width"])
+                sy1 = min(doc_height, sel_info["y"] + sel_info["height"])
+                if sx1 <= sx0 or sy1 <= sy0:
+                    raise HostCommandError("Active selection does not intersect document bounds")
+                x, y, width, height = sx0, sy0, sx1 - sx0, sy1 - sy0
+                if width * height > MAX_FILTER_PIXELS:
+                    raise HostCommandError("Selection exceeds the configured pixel limit")
+                selection_mask = bytes(document.selection().pixelData(x, y, width, height))
+                if len(selection_mask) != width * height:
+                    raise HostCommandError("Krita returned unexpected selection mask length")
+                selection_applied = True
+            else:
+                x, y, width, height, _ = _resolve_region(document, params, MAX_FILTER_PIXELS)
+        else:
+            x, y, width, height, _ = _resolve_region(document, params, MAX_FILTER_PIXELS)
+
+        flt = app.filter(filter_name)
+        if flt is None:
+            raise HostCommandError("Krita filter is unavailable: %s" % filter_name)
+        color_model, color_depth = _node_color_space(document, node)
+        _wait_for_done(document)
+        before = bytes(node.pixelData(x, y, width, height))
+        before_summary = _pixel_summary(before, x, y, width, height, color_model, color_depth)
+        applied_ok = flt.apply(node, x, y, width, height)
+        _wait_for_done(document)
+        if applied_ok is False:
+            raise HostCommandError("Krita failed to apply filter: %s" % filter_name)
+        applied = bytes(node.pixelData(x, y, width, height))
+        if selection_mask is not None and selection_mask.count(255) != len(selection_mask):
+            try:
+                after = _blend_with_mask(before, applied, selection_mask)
+                if not node.setPixelData(_qt_byte_array(after), x, y, width, height):
+                    raise HostCommandError("Krita failed to composite masked filter pixels")
+            except HostCommandError:
+                _restore_pixels(document, node, before, x, y, width, height)
+                raise
+            except Exception as exc:
+                _restore_pixels(document, node, before, x, y, width, height)
+                raise HostCommandError("Krita failed to composite masked filter pixels") from exc
+        else:
+            after = applied
+        after_summary = _pixel_summary(after, x, y, width, height, color_model, color_depth)
+        document.setModified(True)
+        document.refreshProjection()
+        return {
+            "document_id": _document_id(document),
+            "node_id": _node_id(node),
+            "filter_name": filter_name,
+            "selection_applied": selection_applied,
+            "region": {"x": x, "y": y, "width": width, "height": height},
+            "changed_pixels": _count_changed_pixels(before, after),
+            "before": before_summary,
+            "after": after_summary,
+        }
     if method == "krita.set_layer_properties":
         node = _resolve_node(document, params.get("node_id"))
         changed = []
@@ -443,7 +716,16 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
     if method == "krita.flatten_document":
         if params.get("confirm") is not True:
             raise HostCommandError("flatten_document requires confirm=true")
+        previous_id = _document_id(document)
         document.flatten()
+        _wait_for_done(document)
+        current_id = _document_id(document)
+        if current_id != previous_id:
+            for alias, target in list(_document_id_aliases.items()):
+                if target == previous_id:
+                    _document_id_aliases[alias] = current_id
+            _document_id_aliases.pop(current_id, None)
+            _document_id_aliases[previous_id] = current_id
         document.setModified(True)
         document.refreshProjection()
         return {**_document_info(document), "flattened": True}
@@ -454,8 +736,22 @@ def _execute_command(method: str, params: Mapping[str, Any]) -> Any:
                 "Document has unsaved changes; set discard_changes=true to close"
             )
         document_id = _document_id(document)
-        if not document.close():
+        old_batchmode = bool(document.batchmode())
+        document.setBatchmode(True)
+        if modified:
+            document.setModified(False)
+        closed = False
+        try:
+            closed = bool(document.close())
+        finally:
+            if not closed and modified:
+                document.setModified(True)
+            document.setBatchmode(old_batchmode)
+        if not closed:
             raise HostCommandError("Krita failed to close the document")
+        for alias, target in list(_document_id_aliases.items()):
+            if _canonical_document_id(target) == document_id:
+                _document_id_aliases.pop(alias, None)
         return {"document_id": document_id, "closed": True, "discarded_changes": modified}
     raise HostCommandError("Unsupported Krita bridge method")
 

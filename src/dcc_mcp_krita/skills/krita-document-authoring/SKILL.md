@@ -26,8 +26,10 @@ thread. File operations require explicit `DCC_MCP_KRITA_ALLOWED_ROOTS`.
 
 Start with `get_status`, then use `list_documents` or create/open a document.
 Inspect the layer tree before mutations. For programmatic assets, create paint
-layers, fill bounded RGBA rectangles, set layer properties, save a layered
-`.kra`, and export a PNG/JPEG/WebP/TIFF handoff artifact. Inspect the returned
+layers, fill bounded RGBA rectangles, set or clear document selections, apply
+the allowlisted `invert` filter (selection-scoped by default with before/after
+pixel summaries), read bounded pixel summaries, set layer properties, save a
+layered `.kra`, and export a PNG/JPEG/WebP/TIFF handoff artifact. Inspect the returned
 path, byte size, and SHA-256 before passing the artifact to another DCC.
 
 Flattening, discarding changes, and overwriting files require explicit typed

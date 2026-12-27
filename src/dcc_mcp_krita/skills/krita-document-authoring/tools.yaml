@@ -199,6 +199,79 @@ tools:
     annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
     source_file: scripts/fill_rectangle.py
 
+  - name: set_selection
+    description: Set or clear the document selection (rect, all, or none) and return readback geometry.
+    input_schema:
+      type: object
+      required: [document_id, mode]
+      properties:
+        document_id: {type: string, minLength: 1, maxLength: 128}
+        mode: {type: string, enum: [rect, all, none]}
+        x: {type: integer, minimum: 0}
+        y: {type: integer, minimum: 0}
+        width: {type: integer, minimum: 1}
+        height: {type: integer, minimum: 1}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 120
+    annotations: {read_only_hint: false, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
+    source_file: scripts/set_selection.py
+    next-tools: {on-success: [apply_filter, inspect_document]}
+
+  - name: read_pixels
+    description: Read bounded RGBA/U8 pixel summary metadata (SHA-256, mean RGBA, corner samples) from a paint layer.
+    input_schema:
+      type: object
+      required: [document_id, node_id]
+      properties:
+        document_id: {type: string, minLength: 1, maxLength: 128}
+        node_id: {type: string, minLength: 1, maxLength: 128}
+        x: {type: integer, minimum: 0}
+        y: {type: integer, minimum: 0}
+        width: {type: integer, minimum: 1}
+        height: {type: integer, minimum: 1}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 300
+    annotations: {read_only_hint: true, destructive_hint: false, idempotent_hint: true, open_world_hint: false, deferred_hint: true}
+    source_file: scripts/read_pixels.py
+
+  - name: apply_filter
+    description: Apply an allowlisted typed Krita filter (currently invert) to an RGBA/U8 paint layer. Respects the active selection by default when x, y, width, and height are omitted; supplying an explicit rectangle overrides use_selection. Returns before/after pixel summaries.
+    input_schema:
+      type: object
+      required: [document_id, node_id, filter_name]
+      properties:
+        document_id: {type: string, minLength: 1, maxLength: 128}
+        node_id: {type: string, minLength: 1, maxLength: 128}
+        filter_name: {type: string, enum: [invert]}
+        use_selection:
+          type: boolean
+          default: true
+          description: Scope the filter to the active selection when no explicit x, y, width, and height rectangle is provided.
+        x: {type: integer, minimum: 0}
+        y: {type: integer, minimum: 0}
+        width: {type: integer, minimum: 1}
+        height: {type: integer, minimum: 1}
+      additionalProperties: false
+    output_schema: {type: object}
+    execution: async
+    job_strategy: monolithic
+    affinity: any
+    enforce_thread_affinity: true
+    timeout_hint_secs: 300
+    annotations: {read_only_hint: false, destructive_hint: true, idempotent_hint: false, open_world_hint: false, deferred_hint: true}
+    source_file: scripts/apply_filter.py
+    next-tools: {on-success: [read_pixels, save_document]}
+
   - name: set_layer_properties
     description: Change typed layer name, visibility, lock state, or opacity.
     input_schema:
