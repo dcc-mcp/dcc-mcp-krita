@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.6.0...v0.7.0) (2026-12-29)
+
+
+### Features
+
+* add selection, pixel readback, and invert filter tools ([#28](https://github.com/dcc-mcp/dcc-mcp-krita/issues/28)) ([1f6abe7](https://github.com/dcc-mcp/dcc-mcp-krita/commit/1f6abe7c2ccbfcb0f6f5d7fb72c72e661b95a0c1))
+
+
+### Bug Fixes
+
+* accept prior-release receipt versions during lifecycle checks ([b0eba05](https://github.com/dcc-mcp/dcc-mcp-krita/commit/b0eba05c89c00e488dd57c6a7179c074586fa41d))
+* accept prior-release receipt versions during lifecycle checks ([ae235c1](https://github.com/dcc-mcp/dcc-mcp-krita/commit/ae235c17627c21358c6c33232717dbb7519e6b54))
+
+
+### Documentation
+
+* refresh the DCC Buddy adapter count and update the CI toolchain pin ([#27](https://github.com/dcc-mcp/dcc-mcp-krita/issues/27)) ([5d52567](https://github.com/dcc-mcp/dcc-mcp-krita/commit/5d52567ffd9074ed4acc6ac79db75906f066b2a5))
+
 ## [0.6.0](https://github.com/dcc-mcp/dcc-mcp-krita/compare/v0.5.1...v0.6.0) (2026-12-12)
 
 
