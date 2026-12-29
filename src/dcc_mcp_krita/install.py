@@ -694,8 +694,18 @@ def _windows_path_key(path: Path) -> str:
     return value.rstrip("\\/")
 
 
+def _is_supported_receipt_version(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(r"\d+\.\d+\.\d+", value):
+        return False
+    current = _parse_version(_ADAPTER_VERSION)
+    recorded = _parse_version(value)
+    return bool(current) and bool(recorded) and recorded <= current
+
+
 def _validate_receipt(destination: Path, receipt: Mapping[str, Any]) -> None:
-    if receipt.get("adapter") != "krita" or receipt.get("version") != _ADAPTER_VERSION:
+    if receipt.get("adapter") != "krita" or not _is_supported_receipt_version(
+        receipt.get("version")
+    ):
         raise LifecycleFailure(
             EXIT_PREFLIGHT, "receipt", "Krita install receipt owner is unsupported"
         )

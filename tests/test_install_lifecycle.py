@@ -2047,3 +2047,103 @@ def test_repair_cache_invalidation_preserves_fail_closed_recovery(
         assert (
             cache.parent / "orphan.cpython-39.pyc"
         ).read_bytes() == b"operator source-less bytecode"
+
+
+def _make_receipt_version_request(tmp_path: Path, monkeypatch, version: str):
+    import dcc_mcp_krita.install as installer
+    from dcc_mcp_krita.install import LifecycleRequest
+
+    class Probe:
+        returncode = 0
+        stdout = "Krita 5.2.11\n"
+
+    monkeypatch.setattr(installer, "_ADAPTER_VERSION", version)
+    monkeypatch.setattr(installer.subprocess, "run", lambda *args, **kwargs: Probe())
+    destination = tmp_path / "krita" / "pykrita"
+    dcc_path = tmp_path / "Host" / "krita.exe"
+    dcc_path.parent.mkdir(parents=True, exist_ok=True)
+    dcc_path.touch()
+    return LifecycleRequest(
+        operation="install",
+        dcc_path=dcc_path,
+        python_path=Path(sys.executable),
+        destination=destination,
+        version=version,
+        yes=True,
+    )
+
+
+def _rewrite_receipt(destination: Path, **updates) -> dict:
+    receipt_path = destination / ".dcc-mcp" / "receipts" / "krita.json"
+    data = json.loads(receipt_path.read_text(encoding="utf-8"))
+    data.update(updates)
+    receipt_path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return data
+
+
+def test_prior_release_receipt_supports_status_verify_upgrade(tmp_path: Path, monkeypatch) -> None:
+    import dcc_mcp_krita.install as installer
+
+    request = _make_receipt_version_request(tmp_path, monkeypatch, "0.7.0")
+    assert installer.run_lifecycle(request)["exit_code"] == 0
+    _rewrite_receipt(request.destination, version="0.6.0")
+
+    monkeypatch.setattr(installer, "_plugin_enabled", lambda _path: True)
+    monkeypatch.setattr(installer, "_bootstrap_error_since_install", lambda _receipt: None)
+    monkeypatch.setattr(installer, "_live_status", lambda: {"ok": True})
+
+    status_result = installer.run_lifecycle(request.with_operation("status"))
+    assert status_result["exit_code"] == 0
+    assert status_result["status"] == "installed"
+
+    verify_result = installer.run_lifecycle(request.with_operation("verify"))
+    assert verify_result["exit_code"] == 0
+    assert verify_result["status"] == "ready"
+
+    upgrade_result = installer.run_lifecycle(request.with_operation("upgrade"))
+    assert upgrade_result["exit_code"] == 0
+    assert upgrade_result["status"] == "installed"
+    receipt = json.loads(
+        (request.destination / ".dcc-mcp" / "receipts" / "krita.json").read_text(encoding="utf-8")
+    )
+    assert receipt["version"] == "0.7.0"
+
+
+def test_prior_release_receipt_supports_uninstall(tmp_path: Path, monkeypatch) -> None:
+    import dcc_mcp_krita.install as installer
+
+    request = _make_receipt_version_request(tmp_path, monkeypatch, "0.7.0")
+    assert installer.run_lifecycle(request)["exit_code"] == 0
+    _rewrite_receipt(request.destination, version="0.6.0")
+
+    result = installer.run_lifecycle(request.with_operation("uninstall"))
+    assert result["exit_code"] == 0
+    assert result["status"] == "uninstalled"
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"version": "0.8.0"},
+        {"version": "9.9.9"},
+        {"version": "0.6.0-evil"},
+        {"version": ""},
+        {"version": None},
+        {"version": 60},
+        {"adapter": "maya", "version": "0.6.0"},
+    ],
+)
+def test_receipt_rejects_unsupported_owner_or_future_version(
+    tmp_path: Path, monkeypatch, updates: dict
+) -> None:
+    import dcc_mcp_krita.install as installer
+
+    request = _make_receipt_version_request(tmp_path, monkeypatch, "0.7.0")
+    assert installer.run_lifecycle(request)["exit_code"] == 0
+    _rewrite_receipt(request.destination, **updates)
+
+    for operation in ("status", "verify", "upgrade", "uninstall"):
+        result = installer.run_lifecycle(request.with_operation(operation))
+        assert result["exit_code"] == 10
+        assert result["stage"] == "receipt"
+        assert "owner is unsupported" in result["reason"]
